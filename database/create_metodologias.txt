@@ -1,0 +1,20 @@
+-- Execute no Supabase (SQL Editor)
+-- Tabela para listar metodologias usadas no dropdown de treinos
+
+create extension if not exists "uuid-ossp";
+
+create table if not exists public.metodologias (
+  id uuid default uuid_generate_v4() primary key,
+  treinador_id uuid references public.perfis(id) on delete cascade not null,
+  nome text not null,
+  criado_em timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+alter table public.metodologias enable row level security;
+
+create policy "Treinador gerencia metodologias"
+on public.metodologias
+for all
+to authenticated
+using (auth.uid() = treinador_id)
+with check (auth.uid() = treinador_id);

@@ -1,0 +1,237 @@
+
+-- =================================================================
+-- SCHEMA ELIPERSONAL SAAS - POSTGRESQL (EM PORTUGUÊS)
+-- Status: Production Ready v2.4 (RLS Fixed)
+-- =================================================================
+
+-- 1. HABILITAR EXTENSÕES (CRUCIAL PARA FALLBACK ID AUTOMÁTICO)
+create extension if not exists "uuid-ossp";
+
+-- =================================================================
+-- 2. TABELAS DO SISTEMA
+-- =================================================================
+
+-- A. PERFIS (Usuários: Alunos e Treinadores)
+create table public.perfis (
+  id uuid default uuid_generate_v4() primary key,
+  email text not null,
+  nome text,
+  tipo_usuario text check (tipo_usuario in ('TRAINER', 'STUDENT')) not null default 'STUDENT',
+  avatar_url text,
+  telefone text,
+  data_nascimento date,
+  objetivos text,
+  
+  -- Multi-Tenancy:
+  treinador_id uuid references public.perfis(id),
+
+  criado_em timestamp with time zone default timezone('utc'::text, now()) not null,
+  atualizado_em timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- H. PLANOS (Novo: Gestão de Planos pelo Treinador)
+create table public.planos (
+  id uuid default uuid_generate_v4() primary key,
+  treinador_id uuid references public.perfis(id) on delete cascade not null,
+  nome text not null,
+  preco numeric(10,2) not null default 0,
+  duracao_meses integer not null default 1,
+  ativo boolean default true,
+  criado_em timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- B. ASSINATURAS (Controle Financeiro)
+create table public.assinaturas (
+  id uuid default uuid_generate_v4() primary key,
+  aluno_id uuid references public.perfis(id) on delete cascade not null,
+  plano_id uuid references public.planos(id), -- Opcional: link direto
+  nome_plano text not null, -- Mantemos redundância para histórico caso o plano mude
+  valor numeric(10,2) not null default 0,
+  data_inicio date not null default CURRENT_DATE,
+  data_fim date not null,
+  ativa boolean default true,
+  treinador_id uuid references public.perfis(id) not null,
+  criado_em timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- C. CATÁLOGO DE EXERCÍCIOS
+create table public.catalogo_exercicios (
+  id uuid default uuid_generate_v4() primary key,
+  treinador_id uuid references public.perfis(id) not null,
+  nome text not null,
+  grupo_muscular text,
+  url_video text,
+  url_gif text,
+  criado_em timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- D. TREINOS (Fichas de Treino)
+create table public.treinos (
+  id uuid default uuid_generate_v4() primary key,
+  aluno_id uuid references public.perfis(id) on delete cascade not null,
+  treinador_id uuid references public.perfis(id) not null,
+  
+  titulo text not null,
+  descricao text,
+  data_atribuicao date not null default CURRENT_DATE,
+  status text check (status in ('ATIVO', 'ARQUIVADO')) default 'ATIVO',
+  exercicios jsonb not null default '[]'::jsonb,
+
+  criado_em timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- E. HISTÓRICO DE TREINOS (Logs de execução detalhados)
+create table public.historico_treinos (
+  id uuid default uuid_generate_v4() primary key,
+  aluno_id uuid references public.perfis(id) on delete cascade not null,
+  treino_id uuid references public.treinos(id) on delete set null,
+  
+  titulo_treino text,
+  data_conclusao timestamp with time zone default timezone('utc'::text, now()) not null,
+  duracao_segundos integer,
+  dados_execucao jsonb default '[]'::jsonb,
+  
+  observacoes_aluno text, 
+  nivel_esforco integer   
+);
+
+-- F. AVALIAÇÕES E PROGRESSO
+create table public.avaliacoes (
+  id uuid default uuid_generate_v4() primary key,
+  aluno_id uuid references public.perfis(id) on delete cascade not null,
+  treinador_id uuid references public.perfis(id),
+  
+  data date not null default CURRENT_DATE,
+  tipo text check (tipo in ('PESO', 'MEDIDAS', 'COMPLETA')) not null default 'PESO',
+  titulo text,
+  peso numeric(10,2),
+  altura numeric(10,2),
+  gordura_corporal numeric(10,2),
+  massa_muscular numeric(10,2),
+  medidas_corporais jsonb,
+  fotos text[], 
+  observacoes text,
+
+  criado_em timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- G. ANAMNESE
+create table public.anamneses (
+  id uuid default uuid_generate_v4() primary key,
+  aluno_id uuid references public.perfis(id) on delete cascade not null,
+  perguntas_respostas jsonb not null default '[]'::jsonb,
+  atualizado_em timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- =================================================================
+-- 3. TRIGGERS
+-- =================================================================
+
+create or replace function public.handle_new_user()
+returns trigger as $$
+begin
+  insert into public.perfis (id, email, nome, tipo_usuario, treinador_id, avatar_url)
+  values (
+    new.id,
+    new.email,
+    coalesce(new.raw_user_meta_data->>'name', 'Novo Usuário'),
+    coalesce(new.raw_user_meta_data->>'role', 'STUDENT'),
+    (new.raw_user_meta_data->>'trainer_id')::uuid,
+    coalesce(new.raw_user_meta_data->>'avatar_url', '')
+  );
+  return new;
+end;
+$$ language plpgsql security definer;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
+
+-- =================================================================
+-- 4. ÍNDICES
+-- =================================================================
+
+create index idx_perfis_treinador_id on public.perfis(treinador_id);
+create index idx_treinos_aluno_id on public.treinos(aluno_id);
+create index idx_historico_aluno_data on public.historico_treinos(aluno_id, data_conclusao);
+create index idx_assinaturas_aluno_ativa on public.assinaturas(aluno_id, ativa);
+create index idx_planos_treinador on public.planos(treinador_id);
+
+-- =================================================================
+-- 5. POLÍTICAS DE SEGURANÇA (RLS) - ATUALIZADO
+-- =================================================================
+
+alter table public.perfis enable row level security;
+alter table public.assinaturas enable row level security;
+alter table public.treinos enable row level security;
+alter table public.catalogo_exercicios enable row level security;
+alter table public.historico_treinos enable row level security;
+alter table public.avaliacoes enable row level security;
+alter table public.anamneses enable row level security;
+alter table public.planos enable row level security;
+
+-- PERFIS
+-- Permite leitura de todos (necessário para login virtual e listagens)
+create policy "Ver perfis públicos" on public.perfis for select using (true);
+-- Permite edição do próprio perfil
+create policy "Editar próprio perfil" on public.perfis for update using (auth.uid() = id);
+
+-- POLICY DE CORREÇÃO PARA O FALLBACK (TREINADOR CRIA ALUNO)
+create policy "Treinador cria alunos (Fallback)"
+on public.perfis
+for insert
+to authenticated
+with check (
+  auth.uid() = treinador_id
+);
+
+-- PLANOS
+create policy "Treinador gerencia planos" on public.planos for all using (auth.uid() = treinador_id);
+create policy "Todos veem planos ativos" on public.planos for select using (ativo = true);
+
+-- TREINOS
+create policy "Aluno vê seus treinos" on public.treinos for select using (auth.uid() = aluno_id);
+create policy "Treinador gerencia treinos" on public.treinos for all using (auth.uid() = treinador_id);
+
+-- HISTÓRICO
+create policy "Aluno gerencia logs" on public.historico_treinos for all using (auth.uid() = aluno_id);
+create policy "Treinador vê logs" on public.historico_treinos for select using (
+  exists (select 1 from public.perfis where id = historico_treinos.aluno_id and treinador_id = auth.uid())
+);
+
+-- AVALIAÇÕES
+create policy "Aluno vê e insere avaliações" on public.avaliacoes for all using (auth.uid() = aluno_id);
+create policy "Treinador gerencia avaliações" on public.avaliacoes for all using (
+   exists (select 1 from public.perfis where id = avaliacoes.aluno_id and treinador_id = auth.uid())
+   OR auth.uid() = treinador_id
+);
+
+-- ASSINATURAS
+-- Leitura para o aluno
+create policy "Aluno vê assinatura" on public.assinaturas for select using (auth.uid() = aluno_id);
+
+-- Gerenciamento completo para o treinador
+create policy "Treinador gerencia assinaturas"
+on public.assinaturas
+for all
+to authenticated
+using (auth.uid() = treinador_id)
+with check (auth.uid() = treinador_id);
+
+-- ANAMNESE
+create policy "Aluno edita anamnese" on public.anamneses for all using (auth.uid() = aluno_id);
+create policy "Treinador vê anamnese" on public.anamneses for select using (
+  exists (select 1 from public.perfis where id = anamneses.aluno_id and treinador_id = auth.uid())
+);
+
+-- CATÁLOGO
+create policy "Treinador gerencia catálogo" on public.catalogo_exercicios for all using (auth.uid() = treinador_id);
+
+-- 6. STORAGE
+insert into storage.buckets (id, name, public) values ('avatars', 'avatars', true) on conflict do nothing;
+insert into storage.buckets (id, name, public) values ('fotos_progresso', 'fotos_progresso', false) on conflict do nothing;
+
+create policy "Avatar público" on storage.objects for select using ( bucket_id = 'avatars' );
+create policy "Upload avatar logado" on storage.objects for insert with check ( bucket_id = 'avatars' and auth.role() = 'authenticated' );
+create policy "Fotos privadas aluno" on storage.objects for all using ( bucket_id = 'fotos_progresso' and auth.uid()::text = (storage.foldername(name))[1] );

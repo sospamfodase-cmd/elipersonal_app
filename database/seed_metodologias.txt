@@ -1,0 +1,83 @@
+﻿-- EXECUTAR NO SUPABASE (SQL Editor)
+-- Adiciona colunas novas e insere metodologias base para todos os treinadores
+
+alter table if exists public.metodologias
+  add column if not exists cadencia text,
+  add column if not exists series text,
+  add column if not exists reps text,
+  add column if not exists tempo_intervalo text,
+  add column if not exists observacao text;
+
+with metodologias_base (nome, cadencia, series, reps, tempo_intervalo, observacao) as (
+  values
+    ('Drop-set 1 drop', '0:2', '3', '12/F', '1 minuto', 'Colocar uma carga pra falhar com 12 reps e depois tirar 30% da carga e fazer até falhar'),
+    ('Drop-set 2 drops', '0:2', '3', '12/F/F', '1 Minuto e 30 Segundos', 'Colocar uma carga pra falhar com 12 reps e depois tirar 30% da carga e fazer até falhar, depois tirar mais 30% e fazer até a falha de novo'),
+    ('Isométrico', '0:0', '3', 'Falha', '30 segundos', 'Metodologia isométrica consiste em ficar parado na mesma posição por um determinado tempo estipulado'),
+    ('Super-slow', '4:4', '3', '8', '45 segundos', '4 Segundos p/ Descer e 4 p/ subir'),
+    ('FST-7', '0:2', '7', '8 a 12', '30 Segundos', 'Alongar o Músculo trabalhado 10" no intervalo de 30"'),
+    ('SST', '0:2', '1', '12..F-30%, F...F', '15 Segundos', 'Colocar uma carga p/ falhar com 12 reps, descansa 15"", faz até falhar, 15"", falha... assim até chegar a 1 rep sem roubar, depois tira 30% da carga e faz o mesmo processo até chegar a 1 rep'),
+    ('SST Das Cntrações', '0:2', '1', '12..F-30%, F...F', '15 Segundos', 'Cadência Lenta: Enfatiza a fase excêntrica (o alongamento) do movimento, utilizando uma contração lenta e controlada para aumentar o tempo sob tensão. Contração Rápida: Após a fase excêntrica lenta, a fase concêntrica pode ser realizada de forma rápida para um estímulo diferente. Contração Isométrica: Uma variação avançada pode envolver a redução da carga e a realização de contrações isométricas (sem movimento) em um ângulo específico até a falha, ou contrações rápidas e curtas.'),
+    ('SST Variação De Tempo', '0:2', '1', '12..F-30%, F...F', '15 Segundos', 'Início: Comece com uma carga que permita 10 a 12 repetições até a falha muscular. Primeira pausa: Após atingir a falha, descanse por 45 segundos. Segunda pausa: Retorne ao exercício e descanse por 30 segundos. Terceira pausa: Faça novamente e descanse por 15 segundos. Progressão: O processo pode ser repetido, diminuindo as pausas até 5 segundos e depois retornando à progressão, aumentando os tempos de descanso (5, 15, 30, 45 segundos).'),
+    ('Séries Múltiplas', '0:2', '3', '8 a 12', '30 segundos', 'São Séries normais, ex: 3x12, 4x15, etc.'),
+    ('Séries Múltiplas 2', '0:2', '4', '8 a 12', '30 segundos', 'São Séries normais, ex: 3x12, 4x15, etc.'),
+    ('Séries Múltiplas 3', '0:2', '5', '8 a 12', '30 segundos', 'São Séries normais, ex: 3x12, 4x15, etc.'),
+    ('Repetições parciais, Repetições roubadas', '0:2', '3', '12/F', '1 minuto', 'Fazer 12 reps completas, depois curto até falhar'),
+    ('Pirâmide 1', '0:2', '1', '12 -.10 -.8', '45 segundos', 'Aumentando carga, diminuindo reps'),
+    ('Pirâmide 2', '0:2', '1', '15. 12. 10.  6', '45 segundos', 'Aumentando carga, diminuindo reps'),
+    ('Pirâmide 3', '0:2', '1', '20. 15. 12. 8', '45 segundos', 'Aumentando carga, diminuindo reps'),
+    ('Super-set', '0:2', '3', '12/F/F/F', '2 minutos', 'Carga para 12 reps, depois vai tirando de 30 em 30% a carga e fazendo até a falha até completar 3 drops'),
+    ('Giant-set', '0:2', '2', '12/F/F/F/F', '3 Minutos', 'tirar carga de 20 em 20% até terminar a série com 4 drops'),
+    ('Excêntrica Lenta', '2:4', '3', '12', '45 segundos', 'Fase de contração em 2 segundos, fase excêntrica de alongamento em 4"'),
+    ('Isometria de 3"', '0:3', '3', '12', '45 segundos', 'Segurar 3" no pico de alongamento máximo'),
+    ('Ondulatório', '0:2', '1', '12-20-6-15-4', '1 Minuto e 30 Segundos', 'Variar carga de resistência, hipertrofia e força dentro do mesmo exercício, as reps determinam a carga'),
+    ('Ondulatório 2', '0:2', '1', '30-8-2-15-12', '1 Minuto e 30 Segundos', 'Variar carga de resistência, hipertrofia e força dentro do mesmo exercício, as reps determinam a carga'),
+    ('Ondulatório 3', '0:2', '1', '20-6-12-4', '1 Minuto e 30 Segundos', 'Variar carga de resistência, hipertrofia e força dentro do mesmo exercício, as reps determinam a carga'),
+    ('German Volume Training (GVT)', '0:2', '10', '10', '20 Segundos', 'GVT Consiste em 10 séries de 10 repetições com intervalo de 20 a 30" com carga moderada'),
+    ('Gironda 8x8', '0:2', '8', '8', '45 segundos', 'Gironda 8x8 Consiste em 8 séries com 8 repetições com intervalo entre 30 a 45" carga média/alta'),
+    ('RRA  (Repetições Regressivas Alternadas)', '0:2', '2', '8-8-7-7-6-6...1-1', '45 segundos', 'Ex: pode-se fazer 8 repetições com a perna esquerda, 8 com a direita, depois 7 com a esquerda, 7 com a direita, e assim por diante, até chegar a 1 repetição de cada lado, ai deu 1 série'),
+    ('Bi-set', '0:2', '3', '12', '1 minuto', 'Fazer 2 exercícios Juntos para o mesmo músculo'),
+    ('Tri-set', '0:2', '3', '12', '1 Minuto e 30 Segundos', 'Fazer 3 exercícios Juntos para o mesmo músculo'),
+    ('Circuito', '0:2', '3', '15', '2 minutos', 'Consiste em fazer vários exercícios para grupos musculares diferentes sem intervalo entre eles'),
+    ('Rest ''n'' Pause', '0:2', '1', '6-6-6-6-6', '15 Segundos', 'Colocar uma carga moderada/alta fazer 6, descansa de 5 a 15" e assim até completar as 5 vezes'),
+    ('Rest ''n'' Pause 2', '0:2', '2', '6-6-6-6-6', '1 Minuto e 30 Segundos', 'Colocar uma carga moderada/alta fazer 6, descansa de 5 a 15" e assim até completar as 5 vezes'),
+    ('Rest ''n'' Pause 3', '0:2', '3', '6-6-6-6-6', '1 Minuto e 30 Segundos', 'Colocar uma carga moderada/alta fazer 6, descansa de 5 a 15" e assim até completar as 5 vezes'),
+    ('Strip-set', '0:2', '2', '15/F/F/F/F/F', '3 minutos', 'ir tirando carga sem parar o movimento até acabar os pesos no caso se for com anilha, colocar sempre anilhas com peso baixo e médio, alternadas'),
+    ('Agonista x Antagonista', '0:2', '3', '12', '30 Segundos', 'Fazer uma série de um músculo e sem intervalo fazer do outro músculo até acabar o número de séries estipuladas'),
+    ('Agonista x Antagonista 2', '0:2', '4', '12', '30 Segundos', 'Fazer uma série de um músculo e sem intervalo fazer do outro músculo até acabar o número de séries estipuladas'),
+    ('Repetições Parciais No Início Da Fase Concêntrica', '0:2', '3', '15', '30 Segundos', 'Executar meio movimento no início do movimento concêntrico, curto'),
+    ('Repetições Parciais No Final Da Fase Concêntrica', '0:2', '3', '15', '30 Segundos', 'Executar meio movimento no final do movimento concêntrico, curto'),
+    ('Método 21 c/ isometria', '0:2', '3', '7,.7,.7.', '1 Minuto', 'Executar 7 movimentos até a metade em baixo e depois fazer isometria de 5" no final do movimento curto em baixo , 7 movimentos da metade pra cima e depois fazer isometria de 5" no pico de contração máxima em cima, depos 7 movimentos completos'),
+    ('Método 21', '0:2', '3', '7,.7,.7.', '45 Segundos', 'Executar 7 movimentos até a metade em baixo, 7 movimentos da metade pra cima, depos 7 movimentos completos'),
+    ('Pico de Contração 3"', '0:3', '3', '12', '45 segundos', 'Segurar 3" no pico de contração máxima'),
+    ('Metódo 3/7', '0:2', '3', '3,-,7', '45 segundos', 'Fazer 3 reps, descansar 10", 4 reps, descansar 10", 5 reps. descansa 10" até chegar a 7'),
+    ('Pré-Exaustão', '0:2', '3', '15', '30 Segundos', 'Realiza um exercício isolado para um músculo-alvo, seguido imediatamente por um exercício composto, exaurindo o músculo. Aumenta o estímulo no músculo-alvo. Exemplo: crucifixo (isolado) seguido de supino com barra (composto) para o peitoral.'),
+    ('Super-set', '0:2', '3', '12', 'Sem intervalo', 'Técnica que consiste em realizar dois exercícios consecutivos, sem descanso, geralmente trabalhando grupos musculares opostos, como bíceps e tríceps. Otimiza o tempo de treino e aumenta a intensidade. Exemplo: rosca direta seguida de tríceps testa.'),
+    ('Concêntrica Lenta', '4:2', '3', '10', '45 Segundos', 'Consiste em executar a fase "concêntrica" de contrair o músculo com cadência de 4" e 2" de cadência na fase "Excêntrica".'),
+    ('Hiit (1 min moderado - 20" intenso)', '0:0', '1', '1 min moderado - 20" intenso', 'Sem intervalo', null),
+    ('Tensão Contínua Por Tempo Sob-Tensão', '0:2', '2', '2 minutos', '1 Minuto', 'Consiste em executar o exercício com carga baixa cerca de 30% da Carga máxima e executar repetições por tempo, ex: 1,2,3 minutos sem parar.'),
+    ('Alongamento', '0:0', '3', '30"', '15 Segundos', 'Ficar parado no pico de alongamento máximo durante o tempo determinado'),
+    ('Mobilidade', '0:2', '3', '15', '15 Segundos', 'Movimentos para soltar a articulação Para melhorar a Mobilidade'),
+    ('Mobilidade Unilateral', '0:2', '3', '15', 'Sem Interv. Entre os lados', 'Movimentos para soltar a articulação Para melhorar a Mobilidade'),
+    ('Mobilidade Alternada', '0:2', '3', '15', '15 Segundos', 'Movimentos para soltar a articulação Para melhorar a Mobilidade'),
+    ('Isométrico', '0:0', '3', 'FALHA', '30 Segundos', 'Ficar parado na mesma posição durante um tempo determinado'),
+    ('Contínuo', '0:0', '1', '20 minutos', 'Sem intervalo', 'Velocidade contínua'),
+    ('Alternado Moderado p/ Intenso', '0:0', '1', '20 minutos', 'Sem intervalo', 'Alternar 1 minuto intenso e 3 minutos moderado'),
+    ('Amplitude de Movimento reduzida (ADMR)', '0:2', '4', '20', '45 Segundos', 'Movimento com amplitude curta, somente movimento no início da fase concêntrica (curto no início do movimento)'),
+    ('Estabilidade', '0:0', '3', '30"', 'Sem Interv. Entre os lados', 'Consiste em adquirir equilíbrio e estabilidade para joelho, tornozelos e seus ligamentos')
+)
+insert into public.metodologias (treinador_id, nome, cadencia, series, reps, tempo_intervalo, observacao)
+select p.id, v.nome, v.cadencia, v.series, v.reps, v.tempo_intervalo, v.observacao
+from public.perfis p
+cross join metodologias_base v
+where p.tipo_usuario = 'TRAINER'
+  and not exists (
+    select 1
+    from public.metodologias m
+    where m.treinador_id = p.id
+      and m.nome is not distinct from v.nome
+      and m.cadencia is not distinct from v.cadencia
+      and m.series is not distinct from v.series
+      and m.reps is not distinct from v.reps
+      and m.tempo_intervalo is not distinct from v.tempo_intervalo
+      and m.observacao is not distinct from v.observacao
+  );

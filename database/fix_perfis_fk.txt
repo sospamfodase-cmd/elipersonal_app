@@ -1,0 +1,7 @@
+-- EXECUTAR NO SUPABASE (SQL Editor)
+-- Remove a FK antiga que amarra perfis.id a outra tabela (ex: auth.users) e bloqueia o fallback manual
+alter table if exists public.perfis drop constraint if exists perfis_id_fkey;
+
+-- Garante default de UUID no id (evita nulo ao inserir via fallback/manual)
+create extension if not exists "uuid-ossp";
+alter table if exists public.perfis alter column id set default uuid_generate_v4();
